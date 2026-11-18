@@ -1,12 +1,13 @@
 /**
  * Generates versioned API reference docs from alizarin TypeScript sources.
- * Clones alizarin at the latest stable tag and at main (alpha),
+ * Clones alizarin at the latest stable tag and at ALIZARIN_DOCS_REF (alpha),
  * runs TypeDoc with typedoc-plugin-markdown for each, and outputs
  * MDX files into content/docs/api/stable/ and content/docs/api/alpha/.
  *
  * Environment variables:
  *   STABLE_TAG - Git tag for stable version (e.g., "v1.0.0"). If empty/unset, stable is skipped.
  *   ALIZARIN_REPO - Repository URL (default: https://github.com/flaxandteal/alizarin.git)
+ *   ALIZARIN_DOCS_REF - Branch for the alpha reference (default: release/2.0)
  */
 import { execSync } from 'child_process';
 import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'fs';
@@ -19,6 +20,7 @@ const contentApiDir = join(root, 'content', 'docs', 'api');
 
 const REPO = process.env.ALIZARIN_REPO || 'https://github.com/flaxandteal/alizarin.git';
 const STABLE_TAG = process.env.STABLE_TAG || '';
+const ALPHA_REF = process.env.ALIZARIN_DOCS_REF || 'release/2.0';
 
 function run(cmd, opts = {}) {
   console.log(`$ ${cmd}`);
@@ -225,7 +227,7 @@ function generateForVersion(version, ref) {
       '',
       version === 'stable'
         ? `Based on tag \`${ref}\`.`
-        : 'Based on the latest `main` branch.',
+        : `Based on the latest \`${ref}\` branch.`,
       '',
     ].join('\n')
   );
@@ -238,8 +240,8 @@ function generateForVersion(version, ref) {
 // Ensure content directory exists
 mkdirSync(contentApiDir, { recursive: true });
 
-// Generate alpha (always from main)
-generateForVersion('alpha', 'main');
+// Generate alpha from the development branch
+generateForVersion('alpha', ALPHA_REF);
 
 // Generate stable (from latest stable tag, if one exists)
 if (STABLE_TAG && STABLE_TAG !== 'v0.0.0') {

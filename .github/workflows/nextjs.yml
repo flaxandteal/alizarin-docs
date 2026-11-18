@@ -1,5 +1,5 @@
 # Builds and deploys the Alizarin documentation site to GitHub Pages.
-# Docs content is fetched from the main alizarin repo via sparse checkout.
+# Docs content is fetched from the alizarin repo (branch ALIZARIN_DOCS_REF) via sparse checkout.
 #
 name: Deploy Next.js site to Pages
 
@@ -7,11 +7,16 @@ on:
   push:
     branches: ["main"]
 
-  # Triggered by alizarin repo CI when docs/ changes on main
+  # Triggered by alizarin repo CI when docs/ changes on ALIZARIN_DOCS_REF
   repository_dispatch:
     types: [docs-updated]
 
   workflow_dispatch:
+
+# The alizarin branch the docs and alpha API reference are built from. 2.0 is
+# developed on release/2.0; switch back to main once it is merged.
+env:
+  ALIZARIN_DOCS_REF: release/2.0
 
 permissions:
   contents: read
@@ -31,7 +36,7 @@ jobs:
 
       - name: Fetch docs content from alizarin
         run: |
-          git clone --depth 1 --sparse https://github.com/flaxandteal/alizarin.git /tmp/alizarin
+          git clone --depth 1 --sparse --branch "$ALIZARIN_DOCS_REF" https://github.com/flaxandteal/alizarin.git /tmp/alizarin
           cd /tmp/alizarin
           git sparse-checkout set docs/
           mkdir -p ${{ github.workspace }}/content/docs
