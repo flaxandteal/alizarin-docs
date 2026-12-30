@@ -89,7 +89,9 @@ jobs:
           STABLE_TAG: ${{ steps.stable_tag.outputs.tag }}
 
       - name: Build with Next.js
-        run: npx --no-install next build
+        # Minified, but not mangled: alizarin's `graphManager.get(SomeModel)`
+        # takes the model from the class's name, which mangling renames.
+        run: npx --no-install next build --no-mangling
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

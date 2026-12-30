@@ -1,16 +1,26 @@
 'use client';
 
-import { testAlizarin } from '@/lib/alizarin';
+import { alizarinReady, prepareAlizarin, testAlizarin } from '@/lib/alizarin';
 import * as React from 'react';
 
 export default function AlizarinInternal({module, setRun}: {module: string, setRun: React.Dispatch<React.SetStateAction<React.ReactNode>>}): React.ReactNode {
   const [running, setRunning] = React.useState(false);
+  // A page with an example starts loading alizarin once the browser is idle,
+  // so pressing ▶ runs the example rather than waiting for the WASM and data.
+  React.useEffect(() => {
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(prepareAlizarin, { timeout: 2000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(prepareAlizarin, 500);
+    return () => window.clearTimeout(id);
+  }, []);
   return (
     <button type='button'
       disabled={ running }
       onClick={ () => {
         setRunning(true);
-        setRun(<div className='alizarin-scratchspace'>Running…</div>);
+        setRun(<div className='alizarin-scratchspace'>{ alizarinReady() ? 'Running…' : 'Loading alizarin…' }</div>);
         Promise.resolve()
           .then(() => testAlizarin(module))
           .then((node: React.ReactNode) => {

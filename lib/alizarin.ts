@@ -7,20 +7,24 @@ const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH;
 // Configure the shared alizarin singletons against the docs' static example
 // data. Done once and reused across every snippet run.
 let setup: Promise<void> | null = null;
+let ready = false;
 function ensureSetup(): Promise<void> {
   if (setup) {
     return setup;
   }
   setup = import('alizarin').then(async (alizarin: AlizarinModule) => {
     const { client, graphManager, staticStore, RDM, initWasm } = alizarin;
+    // Out-of-tree datatype handlers: CLM adds `reference`, filelist adds
+    // `file-list`. Each loads its own WASM and registers once the core's is
+    // ready (`ready` settles then), so they download alongside the core rather
+    // than after it.
+    const extensions = Promise.all([import('@alizarin/clm'), import('@alizarin/filelist')]);
     // The WASM core must be loaded before anything touches the resource registry
-    // (setting archesClient builds it). The package auto-inits on a microtask, but
-    // we await explicitly so setup never races ahead of a ready WASM module.
+    // (setting archesClient builds it). The package auto-inits on a microtask;
+    // this joins that initialisation rather than starting another.
     await initWasm();
-    // Register out-of-tree datatype handlers (they self-register on wasmReady):
-    // CLM adds `reference`, filelist adds `file-list`.
-    await import('@alizarin/clm');
-    await import('@alizarin/filelist');
+    const [clm, filelist] = await extensions;
+    await Promise.all([clm.ready, filelist.ready]);
     const archesClient = new client.ArchesClientRemoteStatic(BASE_PATH || "", {
       allGraphFile: (() => 'docs/example/resource_models/_all.json'),
       graphIdToGraphFile: ((graphId: string) => `docs/example/resource_models/${graphId}.json`),
@@ -31,9 +35,21 @@ function ensureSetup(): Promise<void> {
     graphManager.archesClient = archesClient;
     staticStore.archesClient = archesClient;
     RDM.archesClient = archesClient;
-    await graphManager.initialize();
+    await graphManager.initialize({ defaultAllowAllNodegroups: true });
+    ready = true;
   });
   return setup;
+}
+
+// Start the setup in the background, so the first ▶ doesn't wait for the WASM
+// downloads and the example data. Errors are left for the run to report.
+export function prepareAlizarin(): void {
+  ensureSetup().catch(() => {});
+}
+
+// Whether the setup has finished, for the runner's "Loading…" label.
+export function alizarinReady(): boolean {
+  return ready;
 }
 
 // Load every Site's boundary as one GeoJSON FeatureCollection, each feature
